@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>六级核心词汇 · 2078词筛查</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'"><title>六级核心词汇 · 2078词筛查</title>
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif;--accent:#276fdb}*{box-sizing:border-box}body{max-width:720px;margin:auto;padding:22px 16px;line-height:1.6}h1{font-size:24px;margin:0}h2{margin:0;font-size:18px}small,.muted{opacity:.72}section{border:1px solid #8885;border-radius:16px;padding:20px;margin:18px 0}button,a.action{font:inherit;display:inline-block;cursor:pointer;border:1px solid #8888;border-radius:10px;padding:10px 14px;background:transparent;color:inherit;text-decoration:none}button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.35;cursor:default}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.stats b{display:block;font-size:24px}progress{width:100%;accent-color:var(--accent)}#word{font-size:clamp(28px,7vw,46px);overflow-wrap:anywhere;margin:25px 0 5px;font-weight:650}#card{text-align:center}#meaning{min-height:75px;white-space:pre-wrap}#actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#actions button{padding:16px 4px}#status{overflow-wrap:anywhere}input{max-width:100%}a{color:var(--accent)}[hidden]{display:none!important}
 </style>
@@ -7,7 +7,7 @@
 <section id="setup"><h2>导入词书</h2><p>词包由浏览器读取，词书和学习记录均保存在当前浏览器，不上传到公开仓库。</p><div class="row"><button class="primary" id="online">尝试在线载入</button><a class="action" href="https://github.com/kajweb/dict/raw/master/book/1524052554766_CET6_2.zip">下载词包 ZIP</a></div><p>如果在线加载失败，下载后选择 ZIP 或解压后的 JSON 文件：</p><input type="file" id="file" accept=".zip,.json,.jsonl,.txt"><p id="status" role="status"></p></section>
 <main id="main" hidden><section><div class="stats"><div><small>已筛查</small><b id="done">0</b></div><div><small>已掌握</small><b id="known">0</b></div><div><small>待复习</small><b id="weak">0</b></div></div><progress id="progress" value="0" max="1"></progress><small id="info"></small><div class="row"><button id="screen">第一轮筛查</button><button id="review">循环复习生词</button></div></section>
 <section id="card"><small id="mode"></small><div id="word"></div><div id="phonetic" class="muted"></div><button id="sound">🔊 发音</button><div id="meaning"></div><button id="reveal">显示释义</button><p class="muted" id="hint"></p><div id="actions"><button data-grade="unknown">不认识</button><button data-grade="fuzzy">模糊</button><button data-grade="known" class="primary">认识</button></div><p><button id="undo">撤销上一词</button></p></section>
-<section><h2>同步与导出</h2><p class="muted">浏览器本地自动保存。跨设备请导出进度备份，在另一设备导入。生词列表可发给 ChatGPT 去重写入 Notion。</p><div class="row"><button id="copy">复制生词</button><button id="export">下载生词 TXT</button><button id="backup">导出进度 JSON</button><button id="reset">重新导入词书</button></div><p><label>恢复进度 <input id="restore" type="file" accept=".json"></label></p><p id="notice" role="status"></p></section></main>
+<section><h2>同步与导出</h2><p class="muted">默认只在本机保存。启用后，此浏览器会把「模糊」「不认识」的词头发送到你现有的 GitHub 私有仓库，供 Notion 每日导入；不会上传完整词书、筛查历史或已掌握的词。</p><div class="row"><button id="private-on">启用私有同步</button><button id="private-now" hidden>立即同步</button><button id="private-off" hidden>暂停同步</button><a class="action" href="../cet6-word-review/" target="_blank" rel="noopener">打开词频手册连接 GitHub</a></div><p class="muted">请只在平时筛词的浏览器开启。未连接时，先在同一浏览器打开词频手册，在「资料与进度」里连接 GitHub，再返回这里。</p><p id="private-status" role="status" aria-live="polite">私有同步未启用。</p><div class="row"><button id="copy">复制生词</button><button id="export">下载生词 TXT</button><button id="backup">导出进度 JSON</button><button id="reset">重新导入词书</button></div><p><label>恢复进度 <input id="restore" type="file" accept=".json"></label></p><p id="notice" role="status"></p></section></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), KEY="youdao-cet6-2-screen-v1", URL="https://raw.githubusercontent.com/kajweb/dict/master/book/1524052554766_CET6_2.zip";
@@ -17,7 +17,7 @@ function normalize(o){const c=o?.content?.word?.content||o?.content||o||{};const
 function parseText(s){s=s.replace(/^\uFEFF/,"").trim();let a;try{a=JSON.parse(s);if(!Array.isArray(a))a=a.words||a.data||[a]}catch{a=s.split(/\r?\n/).filter(x=>x.trim()).map(x=>{try{return JSON.parse(x)}catch{const [word,...rest]=x.split(/\t/);return {word,meaning:rest.join("\t")}}})}if(!Array.isArray(a))throw Error("无法识别词表格式");const map=new Map();for(const x of a){const w=normalize(x);if(w.word&&w.meaning&&!map.has(id(w)))map.set(id(w),w)}return [...map.values()]}
 async function unzip(buf){const v=new DataView(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw Error("ZIP 文件无效");let p=v.getUint32(e+16,true),n=v.getUint16(e+10,true);for(let i=0;i<n;i++){if(v.getUint32(p,true)!==0x02014b50)throw Error("ZIP 目录异常");const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));p+=46+nl+xl+cl;if(!/\.(jsonl?|txt)$/i.test(name)||name.startsWith("__MACOSX/"))continue;const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=new Uint8Array(buf,start,size);if(method===0)return new TextDecoder().decode(data);if(method===8){const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return new Response(stream).text()}throw Error("不支持此压缩格式，请解压后导入 JSON")}throw Error("ZIP 中找不到 JSON 词表")}
 async function load(buf){const bytes=new Uint8Array(buf);const raw=bytes[0]===80&&bytes[1]===75?await unzip(buf):new TextDecoder().decode(buf);const a=parseText(raw);if(a.length!==2078)throw Error("识别出 "+a.length+" 个有效词条，预期 2078。请确认文件是 CET6_2 原词包。");words=a;grades={};history=[];mode="screen";round=1;queue=[];save();start()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({words,grades,history,mode,queue,round}))}catch(e){$("notice").textContent="本地存储失败，请及时导出备份。"}}
+function save(){cloudQueue.changed();try{localStorage.setItem(KEY,JSON.stringify({words,grades,history,mode,queue,round}))}catch(e){$("notice").textContent="本地存储失败，请及时导出备份。"}}
 function restore(o){if(!Array.isArray(o.words)||o.words.length!==2078||!o.words.every(w=>typeof w.word==="string"&&typeof w.meaning==="string"))throw Error("不是有效的2078词进度备份");words=o.words;grades=o.grades||{};history=Array.isArray(o.history)?o.history:[];mode=o.mode==="review"?"review":"screen";queue=Array.isArray(o.queue)?o.queue:[];round=o.round||1;save();start()}
 function start(){$("setup").hidden=true;$("main").hidden=false;render()}
 function weak(){return words.filter(w=>["unknown","fuzzy"].includes(grades[id(w)]))}
@@ -37,5 +37,94 @@ $("export").onclick=()=>download("cet6-unknown.txt",weak().map(w=>w.word).join("
 $("backup").onclick=()=>download("cet6-progress.json",JSON.stringify({words,grades,history,mode,queue,round}));
 $("reset").onclick=()=>{if(confirm("重新导入将覆盖当前进度。请先导出备份。继续？")){$("main").hidden=true;$("setup").hidden=false;$("status").textContent=""}};
 document.addEventListener("keydown",e=>{if($("main").hidden||/INPUT|BUTTON|TEXTAREA/.test(document.activeElement.tagName))return;if(e.code==="Space"){e.preventDefault();reveal()}else if(e.key==="1")grade("unknown");else if(e.key==="2")grade("fuzzy");else if(e.key==="3")grade("known")});
+
+const cloudQueue=(()=>{
+  const credential="cet6-sync-access-v1", setting="youdao-notion-source-v1", identity=setting+"-device";
+  const repo="ruixi892-beep/cet6-word-review-progress";
+  const endpoint="https://api.github.com/repos/"+repo, file=endpoint+"/contents/youdao-review-queue.json";
+  const tag="youdao-cet6-2", on=$("private-on"), now=$("private-now"), off=$("private-off"), status=$("private-status");
+  const wait=1500;
+  let device="", busy=false, dirty=false, timer=0;
+  try { device=localStorage.getItem(setting)||""; } catch {}
+  function buttons(){on.hidden=!!device; now.hidden=!device; off.hidden=!device;}
+  function say(s){status.textContent=s;}
+  function delay(s=wait){
+    dirty=true;
+    if (!device || busy) return;
+    clearTimeout(timer); timer=setTimeout(send,s);
+  }
+  function b64(s){return btoa(String.fromCharCode(...new TextEncoder().encode(s)));}
+  function decode(s){return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));}
+  function list(){return [...new Set(weak().map(w=>w.word.trim().toLowerCase()).filter(w=>w && w.length<=160))].sort();}
+  async function request(url, token, opts={}){
+    return fetch(url,{...opts,redirect:"error",cache:"no-store",headers:{
+      Accept:"application/vnd.github+json",Authorization:"Bearer "+token,
+      ...(opts.body?{"Content-Type":"application/json"}:{})
+    }});
+  }
+  async function send(){
+    if(!device||busy||words.length!==2078) return;
+    const active=device;
+    let token="";
+    try{token=localStorage.getItem(credential)||"";}catch{}
+    if(!/^github_pat_[A-Za-z0-9_]{30,250}$/.test(token)){say("请先在同一浏览器的词频手册连接 GitHub，再点「立即同步」。");return;}
+    busy=true;dirty=false;say("正在同步待复习词…");
+    try{
+      const room=await request(endpoint,token);
+      if(!room.ok) throw Error("无法读取私有仓库，请在词频手册检查 GitHub 连接。");
+      const info=await room.json();
+      if(info.private!==true||info.full_name?.toLowerCase()!==repo) throw Error("目标仓库不是预期的私有仓库，未上传。");
+      let uploaded=false;
+      for(let attempt=0;attempt<2;attempt++){
+        if(device!==active)return;
+        const old=await request(file,token);
+        if(!old.ok) throw Error("读不到同步文件，未上传。请检查连接后重试。");
+        const blob=await old.json();
+        const previous=JSON.parse(decode(blob.content));
+        if(previous.version!==1||previous.source!==tag||!Array.isArray(previous.words)||!blob.sha) throw Error("同步文件格式不符，未覆盖。");
+        if(previous.device&&previous.device!==active) throw Error("已有另一浏览器在同步。请在原浏览器继续使用，不会覆盖它的词表。");
+        const words=list();
+        if(previous.device===active&&JSON.stringify(previous.words)===JSON.stringify(words)){
+          say("已同步 "+words.length+" 个待复习词。");uploaded=true;break;
+        }
+        if(device!==active)return;
+        const payload={version:1,source:tag,device:active,updatedAt:new Date().toISOString(),words};
+        const result=await request(file,token,{method:"PUT",body:JSON.stringify({
+          message:"Update private CET-6 review queue",sha:blob.sha,content:b64(JSON.stringify(payload))
+        })});
+        if(result.ok){if(device===active)say("已同步 "+words.length+" 个待复习词。");uploaded=true;break;}
+        if(result.status!==409&&result.status!==422) throw Error("未能写入私有仓库，请检查 GitHub 授权后重试。");
+      }
+      if(!uploaded) throw Error("同步文件正在更新，请稍后点「立即同步」。");
+    }catch(e){if(device===active)say(e instanceof TypeError?"网络不可用，本地进度已保留；联网后可重试。":e.message);}
+    finally{busy=false;if(device&&dirty)delay();}
+  }
+  on.onclick=()=>{
+    try{
+      if(!/^github_pat_[A-Za-z0-9_]{30,250}$/.test(localStorage.getItem(credential)||"")){
+        say("还没找到 GitHub 连接。请打开词频手册，在「资料与进度」连接后再回来。");return;
+      }
+      device=localStorage.getItem(identity)||crypto.randomUUID();
+      localStorage.setItem(identity,device);localStorage.setItem(setting,device);
+      buttons();delay(0);
+    }catch{device="";say("无法保存同步设置，本地筛查不受影响。");}
+  };
+  now.onclick=()=>delay(0);
+  off.onclick=()=>{
+    device="";dirty=false;clearTimeout(timer);
+    try{localStorage.removeItem(setting);}catch{}
+    buttons();say("已暂停本机上传。已上传的词和 Notion 记录不会被删除。");
+  };
+  addEventListener("online",()=>delay(0));
+  addEventListener("pageshow",()=>delay(0));
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)delay(0);});
+  addEventListener("storage",e=>{
+    if(e.key===setting){device=e.newValue||"";buttons();if(!device)say("私有同步已暂停。");}
+    if(e.key===credential&&device)delay(0);
+  });
+  buttons();if(device)say("私有同步已开启，等待检查。");
+  return {changed:()=>delay()};
+})();
+
 try{const saved=localStorage.getItem(KEY);if(saved)restore(JSON.parse(saved))}catch(e){$("status").textContent="旧进度无法读取，请重新导入或恢复备份。"}
 </script></body></html>
